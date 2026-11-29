@@ -51,6 +51,16 @@ export const authApi = {
       body: JSON.stringify(data),
     }),
 
+  refresh: () =>
+    request<AuthResponse>('/auth/refresh', {
+      method: 'POST',
+    }),
+
+  logout: () =>
+    request<void>('/auth/logout', {
+      method: 'POST',
+    }),
+
   getProfile: () => request<User>('/users/me'),
 
   updatePreferences: (data: UpdatePreferencesRequest) =>

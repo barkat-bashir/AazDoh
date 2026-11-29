@@ -27,6 +27,17 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
   const [loading, setLoading] = useState(() => !!localStorage.getItem('aazdoh_token'));
 
   useEffect(() => {
+    const handleExpired = () => {
+      logout();
+    };
+
+    window.addEventListener('auth:session_expired', handleExpired);
+    return () => {
+      window.removeEventListener('auth:session_expired', handleExpired);
+    };
+  }, []);
+
+  useEffect(() => {
     if (token) {
       authApi.getProfile()
         .then((profile) => {
@@ -51,11 +62,17 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
     setUser(newUser);
   };
 
-  const logout = () => {
-    localStorage.removeItem('aazdoh_token');
-    localStorage.removeItem('aazdoh_user');
-    setToken(null);
-    setUser(null);
+  const logout = async () => {
+    try {
+      await authApi.logout();
+    } catch {
+      // Ignore network errors when clearing backend session
+    } finally {
+      localStorage.removeItem('aazdoh_token');
+      localStorage.removeItem('aazdoh_user');
+      setToken(null);
+      setUser(null);
+    }
   };
 
   const refreshUser = async () => {

@@ -26,6 +26,10 @@ public class JwtService {
     @Value("${aazdoh.jwt.refresh-token-expiration-ms:604800000}")
     private long refreshTokenExpirationMs;
 
+    public long getRefreshTokenExpirationMs() {
+        return refreshTokenExpirationMs;
+    }
+
     private SecretKey getSigningKey() {
         byte[] keyBytes = jwtSecret.getBytes(StandardCharsets.UTF_8);
         return Keys.hmacShaKeyFor(keyBytes);
