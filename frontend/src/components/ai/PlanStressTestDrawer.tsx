@@ -17,21 +17,31 @@ import {
   Activity
 } from 'lucide-react';
 import { PlanStressTestResponse, OptimizedTaskProposal, aiApi } from '../../api/aiApi';
+import { Commitment } from '../../api/commitmentApi';
 import { useToast } from '../../context/ToastContext';
 
 interface PlanStressTestDrawerProps {
   isOpen: boolean;
   onClose: () => void;
   stressTestData: PlanStressTestResponse | null;
+  commitments?: Commitment[];
   isLoading: boolean;
   onPlanApplied: () => void;
   onReStressTest: (defenseText?: string, override?: boolean) => void;
 }
 
+const AUDIT_STEPS = [
+  'Gathering 7-day commitment track record & velocity',
+  'Benchmarking planned load against proven focus capacity',
+  'Detecting cognitive overload & failure patterns',
+  'Synthesizing AI Chief of Staff de-risked blueprint',
+];
+
 export const PlanStressTestDrawer: React.FC<PlanStressTestDrawerProps> = ({
   isOpen,
   onClose,
   stressTestData,
+  commitments = [],
   isLoading,
   onPlanApplied,
   onReStressTest,
@@ -42,6 +52,18 @@ export const PlanStressTestDrawer: React.FC<PlanStressTestDrawerProps> = ({
   const [isApplying, setIsApplying] = useState(false);
   const [applyingSingleId, setApplyingSingleId] = useState<string | null>(null);
   const [proposals, setProposals] = useState<OptimizedTaskProposal[]>([]);
+  const [auditStep, setAuditStep] = useState(0);
+
+  useEffect(() => {
+    if (!isLoading || !isOpen) {
+      setAuditStep(0);
+      return;
+    }
+    const interval = setInterval(() => {
+      setAuditStep((prev) => (prev < AUDIT_STEPS.length - 1 ? prev + 1 : prev));
+    }, 2400);
+    return () => clearInterval(interval);
+  }, [isLoading, isOpen]);
 
   useEffect(() => {
     if (stressTestData?.proposedOptimizations) {
@@ -323,28 +345,191 @@ export const PlanStressTestDrawer: React.FC<PlanStressTestDrawerProps> = ({
 
         {/* Drawer Scrollable Content */}
         <div style={{ flex: 1, overflowY: 'auto', padding: '18px 20px', display: 'flex', flexDirection: 'column', gap: '16px' }}>
-          {isLoading ? (
-            <div style={{ textAlign: 'center', padding: '60px 20px' }}>
-              <div
-                className="spinner"
-                style={{
-                  width: '38px',
-                  height: '38px',
-                  border: '3px solid rgba(226, 149, 59, 0.2)',
-                  borderTopColor: 'var(--saffron-ember)',
-                  borderRadius: '50%',
-                  margin: '0 auto 16px auto',
-                  animation: 'spin 0.8s linear infinite',
-                }}
-              />
-              <p style={{ fontWeight: '600', color: 'var(--text-kehwa-cream)', marginBottom: '4px' }}>
-                Verifying commitments against 7-day velocity...
-              </p>
-              <p style={{ fontSize: '12px', color: 'var(--text-tweed-dim)' }}>
-                Evaluating cognitive capacity, task sizing, and momentum health.
-              </p>
-            </div>
-          ) : data ? (
+          {isLoading ? (() => {
+            const deepWorkMinutes = commitments
+              .filter((c) => c.category !== 'ROUTINE')
+              .reduce((acc, c) => acc + (c.estimatedMinutes || 0), 0);
+            const heuristicPlannedHours = Number((deepWorkMinutes / 60).toFixed(1));
+            const heuristicCapacityHours = data?.historicalCapacityHours ?? 2.0;
+            const ratio = heuristicCapacityHours > 0 ? heuristicPlannedHours / heuristicCapacityHours : 1;
+            const heuristicRiskLevel =
+              deepWorkMinutes === 0 ? 'LOW' : ratio > 1.25 ? 'CRITICAL' : ratio > 1.0 ? 'MODERATE' : 'LOW';
+            const heuristicRiskScore =
+              deepWorkMinutes === 0 ? 0 : Math.min(98, Math.max(12, Math.round(ratio * 45)));
+            const riskColor = getRiskColor(heuristicRiskLevel);
+
+            return (
+              <>
+                {/* 1. Instant Heuristic Capacity & Risk Preview (0ms) */}
+                <div
+                  style={{
+                    background: 'rgba(28, 21, 16, 0.75)',
+                    border: '1px solid var(--border-walnut-faint)',
+                    borderRadius: 'var(--radius-md)',
+                    padding: '14px 16px',
+                    display: 'flex',
+                    flexDirection: 'column',
+                    gap: '12px',
+                  }}
+                >
+                  <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: '8px' }}>
+                    <span
+                      style={{
+                        fontSize: '0.74rem',
+                        padding: '3px 10px',
+                        borderRadius: 'var(--radius-full)',
+                        background: `${riskColor}20`,
+                        color: riskColor,
+                        fontWeight: '800',
+                        border: `1px solid ${riskColor}40`,
+                        display: 'flex',
+                        alignItems: 'center',
+                        gap: '4px',
+                      }}
+                    >
+                      <Activity size={12} />
+                      <span>PRELIMINARY • {heuristicRiskScore}% {heuristicRiskLevel} RISK</span>
+                    </span>
+                    <span style={{ fontSize: '0.72rem', color: 'var(--saffron-ember)', fontWeight: 600 }}>
+                      Refining with AI...
+                    </span>
+                  </div>
+
+                  <div style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
+                    <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.78rem' }}>
+                      <span style={{ color: 'var(--text-parchment-muted)' }}>
+                        Planned: <strong style={{ color: 'var(--saffron-ember)' }}>{heuristicPlannedHours}h</strong>
+                      </span>
+                      <span style={{ color: 'var(--text-tweed-dim)' }}>
+                        7-Day Proven Capacity: <strong>{heuristicCapacityHours}h</strong>
+                      </span>
+                    </div>
+                    <div
+                      style={{
+                        width: '100%',
+                        height: '8px',
+                        background: 'rgba(255, 255, 255, 0.08)',
+                        borderRadius: 'var(--radius-full)',
+                        overflow: 'hidden',
+                      }}
+                    >
+                      <div
+                        style={{
+                          height: '100%',
+                          width: `${Math.min((heuristicPlannedHours / Math.max(heuristicPlannedHours, heuristicCapacityHours * 1.5)) * 100, 100)}%`,
+                          background:
+                            heuristicPlannedHours > heuristicCapacityHours
+                              ? 'linear-gradient(90deg, var(--saffron-ember), var(--chinar-rust))'
+                              : 'linear-gradient(90deg, var(--pine-emerald), #4ADE80)',
+                          borderRadius: 'var(--radius-full)',
+                          transition: 'width 0.4s ease',
+                        }}
+                      />
+                    </div>
+                  </div>
+                </div>
+
+                {/* 2. Live Multi-Stage Progress Checklist */}
+                <div
+                  style={{
+                    background: 'rgba(28, 21, 16, 0.65)',
+                    border: '1px solid rgba(226, 149, 59, 0.25)',
+                    borderRadius: 'var(--radius-md)',
+                    padding: '16px',
+                    display: 'flex',
+                    flexDirection: 'column',
+                    gap: '12px',
+                  }}
+                >
+                  <div style={{ display: 'flex', alignItems: 'center', gap: '8px', fontSize: '0.78rem', fontWeight: 700, color: 'var(--saffron-ember)', textTransform: 'uppercase', letterSpacing: '0.04em' }}>
+                    <Sparkles size={14} />
+                    <span>Running Deep Feasibility Audit</span>
+                  </div>
+
+                  <div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
+                    {AUDIT_STEPS.map((label, idx) => {
+                      const isDone = idx < auditStep;
+                      const isCurrent = idx === auditStep;
+                      return (
+                        <div
+                          key={label}
+                          style={{
+                            display: 'flex',
+                            alignItems: 'center',
+                            gap: '10px',
+                            fontSize: '0.82rem',
+                            color: isDone
+                              ? '#4ADE80'
+                              : isCurrent
+                              ? 'var(--text-kehwa-cream)'
+                              : 'var(--text-tweed-dim)',
+                            opacity: idx > auditStep ? 0.55 : 1,
+                            transition: 'all 0.25s ease',
+                          }}
+                        >
+                          {isDone ? (
+                            <CheckCircle2 size={15} color="#4ADE80" style={{ flexShrink: 0 }} />
+                          ) : isCurrent ? (
+                            <div
+                              style={{
+                                width: '15px',
+                                height: '15px',
+                                border: '2px solid rgba(226, 149, 59, 0.25)',
+                                borderTopColor: 'var(--saffron-ember)',
+                                borderRadius: '50%',
+                                animation: 'spin 0.8s linear infinite',
+                                flexShrink: 0,
+                              }}
+                            />
+                          ) : (
+                            <div
+                              style={{
+                                width: '15px',
+                                height: '15px',
+                                borderRadius: '50%',
+                                border: '1.5px solid var(--border-walnut-faint)',
+                                flexShrink: 0,
+                              }}
+                            />
+                          )}
+                          <span style={{ fontWeight: isCurrent ? 600 : 400 }}>{label}</span>
+                        </div>
+                      );
+                    })}
+                  </div>
+                </div>
+
+                {/* 3. Skeleton Placeholder Cards */}
+                <div style={{ display: 'flex', flexDirection: 'column', gap: '10px', opacity: 0.45 }}>
+                  {[1, 2, 3].map((item) => (
+                    <div
+                      key={item}
+                      style={{
+                        height: '58px',
+                        borderRadius: 'var(--radius-md)',
+                        background: 'rgba(255, 255, 255, 0.04)',
+                        border: '1px solid var(--border-walnut-faint)',
+                        padding: '12px 14px',
+                        display: 'flex',
+                        alignItems: 'center',
+                        justifyContent: 'space-between',
+                      }}
+                    >
+                      <div style={{ display: 'flex', flexDirection: 'column', gap: '6px', width: '65%' }}>
+                        <div style={{ height: '10px', width: '70%', borderRadius: '4px', background: 'rgba(255, 255, 255, 0.1)' }} />
+                        <div style={{ height: '8px', width: '45%', borderRadius: '4px', background: 'rgba(255, 255, 255, 0.06)' }} />
+                      </div>
+                      <div style={{ height: '22px', width: '52px', borderRadius: 'var(--radius-full)', background: 'rgba(255, 255, 255, 0.08)' }} />
+                    </div>
+                  ))}
+                </div>
+
+                <p style={{ textAlign: 'center', fontSize: '0.74rem', color: 'var(--text-tweed-dim)', margin: '2px 0 0 0' }}>
+                  You can close this drawer anytime — the audit will finish in the background.
+                </p>
+              </>
+            );
+          })() : data ? (
             <>
               {/* Capacity & Risk Card */}
               <div

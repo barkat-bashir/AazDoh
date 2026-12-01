@@ -997,6 +997,7 @@ export const TodayPage: React.FC<TodayPageProps> = ({ onOpenAi }) => {
         isOpen={isStressTestOpen}
         onClose={() => setIsStressTestOpen(false)}
         stressTestData={stressTestData}
+        commitments={commitments}
         isLoading={isStressTestLoading}
         onPlanApplied={handlePlanApplied}
         onReStressTest={(defenseText, override) => handleRunFeasibilityCheck(defenseText, override, true)}
