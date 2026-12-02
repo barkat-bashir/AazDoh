@@ -32,34 +32,41 @@ public class AuthController {
     private final AuthService authService;
     private final JwtService jwtService;
 
-    @Value("${spring.profiles.active:prod}")
-    private String activeProfile;
+    @Value("${aazdoh.cookie.secure:false}")
+    private boolean cookieSecure;
+
+    @Value("${aazdoh.cookie.same-site:}")
+    private String cookieSameSite;
+
+    @Value("${aazdoh.app.frontend-url:http://localhost:5173}")
+    private String frontendUrl;
 
     public AuthController(AuthService authService, JwtService jwtService) {
         this.authService = authService;
         this.jwtService = jwtService;
     }
 
-    private ResponseCookie createRefreshTokenCookie(String refreshToken, long maxAgeSeconds) {
-        boolean isDev = "dev".equalsIgnoreCase(activeProfile) || "test".equalsIgnoreCase(activeProfile);
-        return ResponseCookie.from("refreshToken", refreshToken)
+    private ResponseCookie buildRefreshTokenCookie(String value, long maxAgeSeconds) {
+        boolean isSecure = cookieSecure || (frontendUrl != null && frontendUrl.startsWith("https://"));
+        String sameSite = (cookieSameSite != null && !cookieSameSite.isBlank())
+                ? cookieSameSite
+                : (isSecure ? "None" : "Lax");
+
+        return ResponseCookie.from("refreshToken", value)
                 .httpOnly(true)
-                .secure(!isDev)
-                .sameSite(isDev ? "Lax" : "None")
+                .secure(isSecure)
+                .sameSite(sameSite)
                 .path("/api/v1/auth")
                 .maxAge(maxAgeSeconds)
                 .build();
     }
 
+    private ResponseCookie createRefreshTokenCookie(String refreshToken, long maxAgeSeconds) {
+        return buildRefreshTokenCookie(refreshToken, maxAgeSeconds);
+    }
+
     private ResponseCookie deleteRefreshTokenCookie() {
-        boolean isDev = "dev".equalsIgnoreCase(activeProfile) || "test".equalsIgnoreCase(activeProfile);
-        return ResponseCookie.from("refreshToken", "")
-                .httpOnly(true)
-                .secure(!isDev)
-                .sameSite(isDev ? "Lax" : "None")
-                .path("/api/v1/auth")
-                .maxAge(0)
-                .build();
+        return buildRefreshTokenCookie("", 0);
     }
 
     @PostMapping("/register")
